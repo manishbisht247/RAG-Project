@@ -1,48 +1,35 @@
 
-import os
-from dotenv import load_dotenv
+from langchain_huggingface import HuggingFaceEmbeddings
+from backend.text_splitter.splitter import split_transcript
 
-from langchain_openai import OpenAIEmbeddings
-from langchain_community.vectorstores import FAISS
-from langchain_core.documents import Document
-
-load_dotenv()
-
-embeddings_model = OpenAIEmbeddings(
-    model="text-embedding-3-small", api_key=os.getenv("OPENAI_API_KEY")
+# Initialize the embedding model
+embeddings_model = HuggingFaceEmbeddings(
+    model_name="sentence-transformers/all-MiniLM-L6-v2",
+    model_kwargs={"device": "cpu"},
+    encode_kwargs={"normalize_embeddings": True}
 )
 
 
-def create_vector_store(chunks):
+def generate_embeddings(chunks):
 
-    documents = [
-        Document(
-            page_content=chunk,
-            metadata={"chunk_id": i}
-        )
-        for i, chunk in enumerate(chunks)
+    texts = [
+        chunk.page_content if hasattr(chunk, "page_content") else chunk
+        for chunk in chunks
     ]
 
-    vector_store = FAISS.from_documents(
-        documents=documents,
-        embedding=embeddings_model
-    )
+    embeddings = embeddings_model.embed_documents(texts)
 
-    os.makedirs("vector_store", exist_ok=True)
-
-    vector_store.save_local("vector_store/youtube_index")
-
-    print("Vector store created and saved successfully!")
-
-    return vector_store
+    return embeddings
 
 
 if __name__ == "__main__":
+    video_id = "skwFMHoczdk"
+    chunks = split_transcript(video_id)
 
-    chunks = [
-        "Artificial Intelligence enables machines to perform intelligent tasks.",
-        "Machine Learning is a subset of Artificial Intelligence.",
-        "Python is a popular programming language."
-    ]
 
-    create_vector_store(chunks)
+    vectors = generate_embeddings(chunks)
+
+    print("Total chunks:", len(chunks))
+    print("Total embeddings:", len(vectors))
+    print("Dimensions per embedding:", len(vectors[0]))
+    print("First embedding:", vectors[0][:5])
