@@ -2,6 +2,7 @@
 # Virtual environment
 venv/
 .venv/
+vRag/
 
 # Python cache
 __pycache__/
