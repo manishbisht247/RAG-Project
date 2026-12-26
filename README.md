@@ -19,10 +19,38 @@ Currently in development.
 ## Configure Groq
 
 1. Create an API key in the [Groq Console](https://console.groq.com/keys).
-2. Add the `GROQ_API_KEY` and `GROQ_MODEL` entries from `.env.example` to your project-root `.env` file. If `.env` does not exist, copy `.env.example` to create it.
-3. Replace the `GROQ_API_KEY` placeholder with your key. Keep `.env` private and never commit it.
+2. Add your key and model to the project-root `.env` file:
+   ```env
+   GROQ_API_KEY=your-groq-api-key
+   GROQ_MODEL=openai/gpt-oss-20b
+   ```
+3. Keep `.env` private and never commit it.
 4. Confirm that the model in `GROQ_MODEL` is available on your Groq plan.
 5. Install dependencies with `pip install -r requirements.txt`.
 
 `answer_question` accepts either an 11-character YouTube video ID or a video
 URL, including standard watch, shortened, Shorts, embed, and live links.
+
+## Run the FastAPI backend
+
+From the project root, start the API with:
+
+```powershell
+.\vRag\Scripts\python.exe -m uvicorn backend.main:app --reload
+```
+
+Open `http://127.0.0.1:8000/` to use the chat webpage, or
+`http://127.0.0.1:8000/docs` to explore the API. The page sends a `POST`
+request to `/api/chat` with a YouTube URL and question:
+
+```json
+{
+  "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  "question": "What is this video about?"
+}
+```
+
+Set `CORS_ORIGINS` in `.env` to a comma-separated list of frontend origins
+allowed to call the API, such as your Chrome extension's origin. CORS does not
+authenticate callers; add authentication and rate limiting before exposing the
+API publicly.
