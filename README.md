@@ -31,6 +31,10 @@ Currently in development.
 `answer_question` accepts either an 11-character YouTube video ID or a video
 URL, including standard watch, shortened, Shorts, embed, and live links.
 
+Video indexes are saved locally under `vector_store/videos/<video_id>` and
+reused after backend restarts. The first request for a video after this change
+builds its per-video index; generated indexes are ignored by Git.
+
 ## Run the FastAPI backend
 
 From the project root, start the API with:

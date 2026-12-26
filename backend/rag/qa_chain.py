@@ -1,5 +1,6 @@
 
 import sys
+import threading
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -8,12 +9,45 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from backend.text_splitter.splitter import split_transcript
 from backend.embedder.embeddings import generate_embeddings
-from backend.vector_store.faiss_store import create_vector_store
+from backend.vector_store.faiss_store import (
+    create_vector_store,
+    has_saved_vector_store,
+    load_vector_store,
+    video_index_path,
+)
 from backend.retriever.sementic_search import create_retriever
 from backend.llm.groq import get_llm
 from backend.transcript.extractor import extract_video_id
 
 _vector_store_cache = {}
+_vector_store_locks = {}
+_cache_lock = threading.Lock()
+
+
+def _get_video_vector_store(video_id):
+    with _cache_lock:
+        cached_store = _vector_store_cache.get(video_id)
+        if cached_store is not None:
+            return cached_store
+        video_lock = _vector_store_locks.setdefault(video_id, threading.Lock())
+
+    with video_lock:
+        with _cache_lock:
+            cached_store = _vector_store_cache.get(video_id)
+            if cached_store is not None:
+                return cached_store
+
+        index_path = video_index_path(video_id)
+        if has_saved_vector_store(index_path):
+            vector_store = load_vector_store(index_path)
+        else:
+            chunks = split_transcript(video_id)
+            vectors = generate_embeddings(chunks)
+            vector_store = create_vector_store(chunks, vectors, path=index_path)
+
+        with _cache_lock:
+            _vector_store_cache[video_id] = vector_store
+        return vector_store
 
 def answer_question(video_url_or_id, question):
     video_id = extract_video_id(video_url_or_id)
@@ -21,12 +55,7 @@ def answer_question(video_url_or_id, question):
         raise ValueError("A question is required.")
     question = question.strip()
 
-    if video_id not in _vector_store_cache:
-        chunks = split_transcript(video_id)
-        vectors = generate_embeddings(chunks)
-        _vector_store_cache[video_id] = create_vector_store(chunks, vectors)
-
-    vector_store = _vector_store_cache[video_id]
+    vector_store = _get_video_vector_store(video_id)
     retriever = create_retriever(vector_store, search_type="mmr", k=7)
     documents = retriever.invoke(question)
 
